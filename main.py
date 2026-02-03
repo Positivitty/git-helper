@@ -6,26 +6,159 @@ import os
 
 import git_commands
 
+# ASCII Art Logo
+ASCII_LOGO = """
+   _______ __     __  __     __
+  / ____(_) /_   / / / /__  / /___  ___  _____
+ / / __/ / __/  / /_/ / _ \/ / __ \/ _ \/ ___/
+/ /_/ / / /_   / __  /  __/ / /_/ /  __/ /
+\____/_/\__/  /_/ /_/\___/_/ .___/\___/_/
+                          /_/
+"""
+
+
+class FileStagingWindow(ctk.CTkToplevel):
+    """Window for selecting specific files to stage."""
+
+    def __init__(self, parent, repo_path: str, callback):
+        super().__init__(parent)
+        self.title("Stage Files")
+        self.geometry("500x400")
+        self.repo_path = repo_path
+        self.callback = callback
+        self.checkboxes = []
+
+        self.create_widgets()
+        self.grab_set()  # Make modal
+
+    def create_widgets(self):
+        # Header
+        header = ctk.CTkLabel(self, text="Select files to stage:", font=("", 14, "bold"))
+        header.pack(pady=10)
+
+        # Scrollable frame for checkboxes
+        scroll_frame = ctk.CTkScrollableFrame(self, height=250)
+        scroll_frame.pack(fill="both", expand=True, padx=10, pady=5)
+
+        # Get changed files
+        files = git_commands.git_changed_files(self.repo_path)
+
+        if not files:
+            ctk.CTkLabel(scroll_frame, text="No changed files found.").pack(pady=20)
+        else:
+            for f in files:
+                var = ctk.StringVar(value="")
+                cb = ctk.CTkCheckBox(scroll_frame, text=f, variable=var, onvalue=f, offvalue="")
+                cb.pack(anchor="w", pady=2)
+                self.checkboxes.append((f, var))
+
+        # Buttons
+        btn_frame = ctk.CTkFrame(self, fg_color="transparent")
+        btn_frame.pack(fill="x", padx=10, pady=10)
+
+        ctk.CTkButton(btn_frame, text="Select All", width=100, command=self.select_all).pack(side="left", padx=5)
+        ctk.CTkButton(btn_frame, text="Select None", width=100, command=self.select_none).pack(side="left", padx=5)
+        ctk.CTkButton(btn_frame, text="Stage Selected", width=120, command=self.stage_selected).pack(side="right", padx=5)
+        ctk.CTkButton(btn_frame, text="Cancel", width=80, command=self.destroy).pack(side="right", padx=5)
+
+    def select_all(self):
+        for filename, var in self.checkboxes:
+            var.set(filename)
+
+    def select_none(self):
+        for _, var in self.checkboxes:
+            var.set("")
+
+    def stage_selected(self):
+        selected = [var.get() for _, var in self.checkboxes if var.get()]
+        if selected:
+            self.callback(selected)
+        self.destroy()
+
+
+class CommitHistoryWindow(ctk.CTkToplevel):
+    """Window for viewing commit history."""
+
+    def __init__(self, parent, repo_path: str):
+        super().__init__(parent)
+        self.title("Commit History")
+        self.geometry("700x500")
+        self.repo_path = repo_path
+
+        self.create_widgets()
+
+    def create_widgets(self):
+        # Header with ASCII decoration
+        header_text = """
+  _    _ _     _
+ | |  | (_)   | |
+ | |__| |_ ___| |_ ___  _ __ _   _
+ |  __  | / __| __/ _ \| '__| | | |
+ | |  | | \__ \ || (_) | |  | |_| |
+ |_|  |_|_|___/\__\___/|_|   \__, |
+                              __/ |
+                             |___/
+"""
+        header = ctk.CTkLabel(self, text=header_text, font=("Courier", 10), justify="left")
+        header.pack(pady=5)
+
+        # Commit list
+        self.history_text = ctk.CTkTextbox(self, font=("Courier", 12))
+        self.history_text.pack(fill="both", expand=True, padx=10, pady=5)
+
+        # Load history
+        success, output = git_commands.git_log_detailed(self.repo_path, 20)
+        if success and output:
+            self.history_text.insert("1.0", "HASH     | AUTHOR          | WHEN         | MESSAGE\n")
+            self.history_text.insert("end", "-" * 70 + "\n")
+            self.history_text.insert("end", output)
+        else:
+            self.history_text.insert("1.0", "No commit history found.")
+
+        # Close button
+        ctk.CTkButton(self, text="Close", command=self.destroy).pack(pady=10)
+
 
 class GitHelperApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
         self.title("Git Helper")
-        self.geometry("600x650")
-        self.minsize(500, 550)
+        self.geometry("650x750")
+        self.minsize(550, 650)
 
-        ctk.set_appearance_mode("system")
+        ctk.set_appearance_mode("dark")  # Start with dark mode
         ctk.set_default_color_theme("blue")
 
         self.repo_path = ""
+        self.is_dark_mode = True
 
         self.create_widgets()
+        self.show_welcome()
+
+    def show_welcome(self):
+        """Show welcome ASCII art in output."""
+        welcome = ASCII_LOGO + "\n  Welcome! Select a repository to get started.\n"
+        self.output_text.insert("1.0", welcome)
 
     def create_widgets(self):
+        # Header with ASCII logo and theme toggle
+        header_frame = ctk.CTkFrame(self)
+        header_frame.pack(fill="x", padx=10, pady=5)
+
+        logo_label = ctk.CTkLabel(header_frame, text=ASCII_LOGO, font=("Courier", 8), justify="left")
+        logo_label.pack(side="left", padx=5)
+
+        # Theme toggle
+        self.theme_btn = ctk.CTkButton(
+            header_frame, text="Light Mode", width=100,
+            command=self.toggle_theme
+        )
+        self.theme_btn.pack(side="right", padx=10, pady=10)
+
         # Repository section
         repo_frame = ctk.CTkFrame(self)
-        repo_frame.pack(fill="x", padx=10, pady=10)
+        repo_frame.pack(fill="x", padx=10, pady=5)
 
         ctk.CTkLabel(repo_frame, text="Repository:").pack(side="left", padx=5)
 
@@ -40,7 +173,7 @@ class GitHelperApp(ctk.CTk):
 
         # Action buttons frame
         actions_frame = ctk.CTkFrame(self)
-        actions_frame.pack(fill="x", padx=10, pady=10)
+        actions_frame.pack(fill="x", padx=10, pady=5)
 
         # Row 1: Clone, Pull, Push
         row1 = ctk.CTkFrame(actions_frame, fg_color="transparent")
@@ -50,21 +183,29 @@ class GitHelperApp(ctk.CTk):
         ctk.CTkButton(row1, text="Pull", width=100, command=self.pull).pack(side="left", padx=5, expand=True)
         ctk.CTkButton(row1, text="Push", width=100, command=self.push).pack(side="left", padx=5, expand=True)
 
-        # Row 2: Add All, Commit, Status
+        # Row 2: Add All, Stage Files, Commit, Status
         row2 = ctk.CTkFrame(actions_frame, fg_color="transparent")
         row2.pack(fill="x", pady=5)
 
-        ctk.CTkButton(row2, text="Add All", width=100, command=self.add_all).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row2, text="Commit", width=100, command=self.commit).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row2, text="Status", width=100, command=self.status).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Add All", width=90, command=self.add_all).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Stage Files", width=90, command=self.stage_files).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Commit", width=90, command=self.commit).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Status", width=90, command=self.status).pack(side="left", padx=5, expand=True)
+
+        # Row 3: History
+        row3 = ctk.CTkFrame(actions_frame, fg_color="transparent")
+        row3.pack(fill="x", pady=5)
+
+        ctk.CTkButton(row3, text="View History", width=120, command=self.view_history).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row3, text="Quick Log", width=120, command=self.quick_log).pack(side="left", padx=5, expand=True)
 
         # Branch section
         branch_frame = ctk.CTkFrame(self)
-        branch_frame.pack(fill="x", padx=10, pady=10)
+        branch_frame.pack(fill="x", padx=10, pady=5)
 
         ctk.CTkLabel(branch_frame, text="Branches:").pack(side="left", padx=5)
 
-        self.branch_dropdown = ctk.CTkComboBox(branch_frame, width=200, values=[], command=self.switch_branch)
+        self.branch_dropdown = ctk.CTkComboBox(branch_frame, width=180, values=[], command=self.switch_branch)
         self.branch_dropdown.pack(side="left", padx=5)
 
         ctk.CTkButton(branch_frame, text="Refresh", width=70, command=self.refresh_branches).pack(side="left", padx=5)
@@ -73,22 +214,38 @@ class GitHelperApp(ctk.CTk):
 
         # GitHub section
         github_frame = ctk.CTkFrame(self)
-        github_frame.pack(fill="x", padx=10, pady=10)
+        github_frame.pack(fill="x", padx=10, pady=5)
 
         ctk.CTkLabel(github_frame, text="GitHub:").pack(side="left", padx=5)
 
         ctk.CTkButton(github_frame, text="Create PR", width=80, command=self.create_pr).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="List PRs", width=80, command=self.list_prs).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="Create Issue", width=90, command=self.create_issue).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="List Issues", width=80, command=self.list_issues).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="Open in Browser", width=110, command=self.open_in_browser).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="List PRs", width=70, command=self.list_prs).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="New Issue", width=80, command=self.create_issue).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="Issues", width=60, command=self.list_issues).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="Open Web", width=80, command=self.open_in_browser).pack(side="left", padx=5)
 
         # Output section
-        output_label = ctk.CTkLabel(self, text="Output:")
-        output_label.pack(anchor="w", padx=15)
+        output_header = ctk.CTkFrame(self, fg_color="transparent")
+        output_header.pack(fill="x", padx=10)
 
-        self.output_text = ctk.CTkTextbox(self, height=200)
+        ctk.CTkLabel(output_header, text="Output:").pack(side="left")
+        ctk.CTkButton(output_header, text="Clear", width=60, command=self.clear_output).pack(side="right")
+
+        self.output_text = ctk.CTkTextbox(self, height=200, font=("Courier", 11))
         self.output_text.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+    def toggle_theme(self):
+        """Toggle between dark and light mode."""
+        if self.is_dark_mode:
+            ctk.set_appearance_mode("light")
+            self.theme_btn.configure(text="Dark Mode")
+            self.is_dark_mode = False
+            self.log_output("Switched to Light Mode")
+        else:
+            ctk.set_appearance_mode("dark")
+            self.theme_btn.configure(text="Light Mode")
+            self.is_dark_mode = True
+            self.log_output("Switched to Dark Mode")
 
     def log_output(self, message: str):
         """Add message to output area."""
@@ -186,6 +343,21 @@ class GitHelperApp(ctk.CTk):
         else:
             self.log_output(output or "Failed to stage changes.")
 
+    def stage_files(self):
+        """Open file staging window."""
+        if not self.check_repo_selected():
+            return
+        FileStagingWindow(self, self.repo_path, self.on_files_staged)
+
+    def on_files_staged(self, files):
+        """Callback when files are staged from the staging window."""
+        self.log_output(f"$ git add {' '.join(files)}")
+        success, output = git_commands.git_add_files(self.repo_path, files)
+        if success:
+            self.log_output(f"Staged {len(files)} file(s).")
+        else:
+            self.log_output(output or "Failed to stage files.")
+
     def commit(self):
         """Commit staged changes."""
         if not self.check_repo_selected():
@@ -218,6 +390,23 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
         self.update_current_branch()
         self.refresh_branches()
+
+    def view_history(self):
+        """Open commit history window."""
+        if not self.check_repo_selected():
+            return
+        CommitHistoryWindow(self, self.repo_path)
+
+    def quick_log(self):
+        """Show quick log in output."""
+        if not self.check_repo_selected():
+            return
+        self.log_output("$ git log --oneline -10")
+        success, output = git_commands.git_log(self.repo_path, 10)
+        if success:
+            self.log_output(output)
+        else:
+            self.log_output("No commits found.")
 
     def switch_branch(self, branch: str):
         """Switch to selected branch."""

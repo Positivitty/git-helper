@@ -148,3 +148,45 @@ def gh_repo_view(repo_path: str) -> Tuple[bool, str]:
 def gh_open_repo(repo_path: str) -> Tuple[bool, str]:
     """Open repository in browser."""
     return run_gh_command(["repo", "view", "--web"], cwd=repo_path)
+
+
+# Additional git commands for new features
+
+def git_changed_files(repo_path: str) -> List[str]:
+    """Get list of changed/untracked files."""
+    files = []
+    # Get modified and staged files
+    success, output = run_git_command(["status", "--porcelain"], cwd=repo_path)
+    if success and output:
+        for line in output.split("\n"):
+            if line.strip():
+                # Status is first 2 chars, filename follows
+                filename = line[3:].strip()
+                # Handle renamed files (show new name)
+                if " -> " in filename:
+                    filename = filename.split(" -> ")[1]
+                files.append(filename)
+    return files
+
+
+def git_add_files(repo_path: str, files: List[str]) -> Tuple[bool, str]:
+    """Stage specific files."""
+    if not files:
+        return False, "No files to stage"
+    return run_git_command(["add"] + files, cwd=repo_path)
+
+
+def git_log(repo_path: str, count: int = 10) -> Tuple[bool, str]:
+    """Get recent commit history."""
+    return run_git_command(
+        ["log", f"-{count}", "--oneline", "--decorate"],
+        cwd=repo_path
+    )
+
+
+def git_log_detailed(repo_path: str, count: int = 5) -> Tuple[bool, str]:
+    """Get detailed commit history."""
+    return run_git_command(
+        ["log", f"-{count}", "--pretty=format:%h | %an | %ar | %s"],
+        cwd=repo_path
+    )
