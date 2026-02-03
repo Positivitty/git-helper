@@ -16,6 +16,223 @@ ASCII_LOGO = """
                           /_/
 """
 
+# Workflow guides
+WORKFLOW_PUSH = """
+=== HOW TO PUSH YOUR CHANGES ===
+
+Follow these steps in order:
+
+  STEP 1: Select Repository
+  Click [Browse] and choose your project folder
+
+  STEP 2: Stage Your Changes
+  Click [Add All] to stage all changed files
+  (Or use [Stage Files] to pick specific files)
+
+  STEP 3: Commit
+  Click [Commit] and enter a message describing your changes
+  Example: "Added login feature" or "Fixed button bug"
+
+  STEP 4: Push to GitHub
+  Click [Push] to upload your commit to GitHub
+
+TIP: Use [Status] anytime to see what files changed!
+"""
+
+WORKFLOW_PULL = """
+=== HOW TO GET LATEST CHANGES ===
+
+Follow these steps:
+
+  STEP 1: Select Repository
+  Click [Browse] and choose your project folder
+
+  STEP 2: Pull Changes
+  Click [Pull] to download the latest code from GitHub
+
+That's it! Your local code is now up to date.
+"""
+
+WORKFLOW_CLONE = """
+=== HOW TO CLONE A REPOSITORY ===
+
+Follow these steps:
+
+  STEP 1: Get the Repository URL
+  Go to GitHub, find the repo, click green "Code" button
+  Copy the HTTPS URL (looks like: https://github.com/user/repo.git)
+
+  STEP 2: Clone
+  Click [Clone] in this app
+  Paste the URL when asked
+  Choose where to save the project on your computer
+
+  STEP 3: Done!
+  The repository is now on your computer and selected
+"""
+
+WORKFLOW_BRANCH = """
+=== HOW TO WORK WITH BRANCHES ===
+
+Branches let you work on features without affecting the main code.
+
+  TO CREATE A NEW BRANCH:
+  1. Click [New] in the Branches section
+  2. Enter a name (e.g., "my-feature" or "bugfix-login")
+  3. You're now on the new branch!
+
+  TO SWITCH BRANCHES:
+  Use the dropdown menu and select the branch you want
+
+  TO MERGE A BRANCH:
+  1. Switch to the branch you want to merge INTO (usually "main")
+  2. Click [Merge]
+  3. Enter the name of the branch you want to merge FROM
+"""
+
+
+class WizardWindow(ctk.CTkToplevel):
+    """Step-by-step wizard for common workflows."""
+
+    def __init__(self, parent, workflow_type: str, repo_path: str, callbacks: dict):
+        super().__init__(parent)
+        self.parent = parent
+        self.repo_path = repo_path
+        self.callbacks = callbacks
+        self.workflow_type = workflow_type
+        self.current_step = 0
+
+        self.title(f"Wizard: {workflow_type}")
+        self.geometry("500x450")
+        self.grab_set()
+
+        if workflow_type == "Push Changes":
+            self.steps = [
+                ("Step 1: Check Status", "First, let's see what files have changed.", self.do_status),
+                ("Step 2: Stage Files", "Now stage (prepare) your changes for commit.", self.do_add),
+                ("Step 3: Commit", "Create a commit with a message describing your changes.", self.do_commit),
+                ("Step 4: Push", "Upload your commit to GitHub!", self.do_push),
+            ]
+        elif workflow_type == "Pull Changes":
+            self.steps = [
+                ("Step 1: Check Status", "Let's make sure you don't have uncommitted changes.", self.do_status),
+                ("Step 2: Pull", "Download the latest code from GitHub.", self.do_pull),
+            ]
+
+        self.create_widgets()
+        self.show_step()
+
+    def create_widgets(self):
+        # Progress indicator
+        self.progress_label = ctk.CTkLabel(self, text="", font=("", 12))
+        self.progress_label.pack(pady=10)
+
+        # Step title
+        self.step_title = ctk.CTkLabel(self, text="", font=("", 16, "bold"))
+        self.step_title.pack(pady=5)
+
+        # Step description
+        self.step_desc = ctk.CTkLabel(self, text="", font=("", 12), wraplength=400)
+        self.step_desc.pack(pady=10)
+
+        # Action button
+        self.action_btn = ctk.CTkButton(self, text="Do This Step", width=200, height=40, command=self.do_action)
+        self.action_btn.pack(pady=15)
+
+        # Output area
+        self.output_text = ctk.CTkTextbox(self, height=150, font=("Courier", 11))
+        self.output_text.pack(fill="both", expand=True, padx=10, pady=5)
+
+        # Navigation buttons
+        nav_frame = ctk.CTkFrame(self, fg_color="transparent")
+        nav_frame.pack(fill="x", padx=10, pady=10)
+
+        self.back_btn = ctk.CTkButton(nav_frame, text="< Back", width=80, command=self.prev_step)
+        self.back_btn.pack(side="left")
+
+        self.skip_btn = ctk.CTkButton(nav_frame, text="Skip >", width=80, command=self.next_step)
+        self.skip_btn.pack(side="left", padx=10)
+
+        self.done_btn = ctk.CTkButton(nav_frame, text="Done", width=80, command=self.destroy)
+        self.done_btn.pack(side="right")
+
+    def show_step(self):
+        if self.current_step >= len(self.steps):
+            self.step_title.configure(text="All Done!")
+            self.step_desc.configure(text="You've completed all the steps. Your changes should now be on GitHub!")
+            self.action_btn.pack_forget()
+            self.skip_btn.pack_forget()
+            return
+
+        title, desc, _ = self.steps[self.current_step]
+        self.progress_label.configure(text=f"Step {self.current_step + 1} of {len(self.steps)}")
+        self.step_title.configure(text=title)
+        self.step_desc.configure(text=desc)
+
+        self.back_btn.configure(state="normal" if self.current_step > 0 else "disabled")
+
+    def do_action(self):
+        if self.current_step < len(self.steps):
+            _, _, action = self.steps[self.current_step]
+            action()
+
+    def next_step(self):
+        self.current_step += 1
+        self.show_step()
+
+    def prev_step(self):
+        if self.current_step > 0:
+            self.current_step -= 1
+            self.show_step()
+
+    def log(self, message: str):
+        self.output_text.insert("end", message + "\n")
+        self.output_text.see("end")
+
+    def do_status(self):
+        self.log("$ git status")
+        success, output = git_commands.git_status(self.repo_path)
+        self.log(output)
+        self.log("\n[Status complete - click 'Skip >' to continue]")
+
+    def do_add(self):
+        self.log("$ git add .")
+        success, output = git_commands.git_add(self.repo_path)
+        if success:
+            self.log("All files staged successfully!")
+            self.log("\n[Files staged - click 'Skip >' to continue]")
+        else:
+            self.log(output or "Failed to stage files")
+
+    def do_commit(self):
+        dialog = ctk.CTkInputDialog(text="Enter a commit message:\n(Describe what you changed)", title="Commit Message")
+        message = dialog.get_input()
+        if not message:
+            self.log("Commit cancelled - no message entered")
+            return
+
+        self.log(f'$ git commit -m "{message}"')
+        success, output = git_commands.git_commit(self.repo_path, message)
+        self.log(output)
+        if success:
+            self.log("\n[Commit created - click 'Skip >' to continue]")
+
+    def do_push(self):
+        self.log("$ git push")
+        success, output = git_commands.git_push(self.repo_path)
+        self.log(output)
+        if success:
+            self.log("\n=== SUCCESS! Your changes are now on GitHub! ===")
+        self.next_step()
+
+    def do_pull(self):
+        self.log("$ git pull")
+        success, output = git_commands.git_pull(self.repo_path)
+        self.log(output)
+        if success:
+            self.log("\n=== SUCCESS! You have the latest code! ===")
+        self.next_step()
+
 
 class FileStagingWindow(ctk.CTkToplevel):
     """Window for selecting specific files to stage."""
@@ -29,18 +246,15 @@ class FileStagingWindow(ctk.CTkToplevel):
         self.checkboxes = []
 
         self.create_widgets()
-        self.grab_set()  # Make modal
+        self.grab_set()
 
     def create_widgets(self):
-        # Header
         header = ctk.CTkLabel(self, text="Select files to stage:", font=("", 14, "bold"))
         header.pack(pady=10)
 
-        # Scrollable frame for checkboxes
         scroll_frame = ctk.CTkScrollableFrame(self, height=250)
         scroll_frame.pack(fill="both", expand=True, padx=10, pady=5)
 
-        # Get changed files
         files = git_commands.git_changed_files(self.repo_path)
 
         if not files:
@@ -52,7 +266,6 @@ class FileStagingWindow(ctk.CTkToplevel):
                 cb.pack(anchor="w", pady=2)
                 self.checkboxes.append((f, var))
 
-        # Buttons
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_frame.pack(fill="x", padx=10, pady=10)
 
@@ -84,11 +297,9 @@ class CommitHistoryWindow(ctk.CTkToplevel):
         self.title("Commit History")
         self.geometry("700x500")
         self.repo_path = repo_path
-
         self.create_widgets()
 
     def create_widgets(self):
-        # Header with ASCII decoration
         header_text = """
   _    _ _     _
  | |  | (_)   | |
@@ -102,11 +313,9 @@ class CommitHistoryWindow(ctk.CTkToplevel):
         header = ctk.CTkLabel(self, text=header_text, font=("Courier", 10), justify="left")
         header.pack(pady=5)
 
-        # Commit list
         self.history_text = ctk.CTkTextbox(self, font=("Courier", 12))
         self.history_text.pack(fill="both", expand=True, padx=10, pady=5)
 
-        # Load history
         success, output = git_commands.git_log_detailed(self.repo_path, 20)
         if success and output:
             self.history_text.insert("1.0", "HASH     | AUTHOR          | WHEN         | MESSAGE\n")
@@ -115,7 +324,47 @@ class CommitHistoryWindow(ctk.CTkToplevel):
         else:
             self.history_text.insert("1.0", "No commit history found.")
 
-        # Close button
+        ctk.CTkButton(self, text="Close", command=self.destroy).pack(pady=10)
+
+
+class HelpWindow(ctk.CTkToplevel):
+    """Window showing help guides."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.title("Help & Guides")
+        self.geometry("550x600")
+        self.create_widgets()
+
+    def create_widgets(self):
+        # Tab view for different guides
+        tabview = ctk.CTkTabview(self)
+        tabview.pack(fill="both", expand=True, padx=10, pady=10)
+
+        # Push guide
+        push_tab = tabview.add("Push Changes")
+        push_text = ctk.CTkTextbox(push_tab, font=("Courier", 12))
+        push_text.pack(fill="both", expand=True)
+        push_text.insert("1.0", WORKFLOW_PUSH)
+
+        # Pull guide
+        pull_tab = tabview.add("Pull Changes")
+        pull_text = ctk.CTkTextbox(pull_tab, font=("Courier", 12))
+        pull_text.pack(fill="both", expand=True)
+        pull_text.insert("1.0", WORKFLOW_PULL)
+
+        # Clone guide
+        clone_tab = tabview.add("Clone Repo")
+        clone_text = ctk.CTkTextbox(clone_tab, font=("Courier", 12))
+        clone_text.pack(fill="both", expand=True)
+        clone_text.insert("1.0", WORKFLOW_CLONE)
+
+        # Branch guide
+        branch_tab = tabview.add("Branches")
+        branch_text = ctk.CTkTextbox(branch_tab, font=("Courier", 12))
+        branch_text.pack(fill="both", expand=True)
+        branch_text.insert("1.0", WORKFLOW_BRANCH)
+
         ctk.CTkButton(self, text="Close", command=self.destroy).pack(pady=10)
 
 
@@ -124,10 +373,10 @@ class GitHelperApp(ctk.CTk):
         super().__init__()
 
         self.title("Git Helper")
-        self.geometry("650x750")
-        self.minsize(550, 650)
+        self.geometry("700x850")
+        self.minsize(600, 750)
 
-        ctk.set_appearance_mode("dark")  # Start with dark mode
+        ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
 
         self.repo_path = ""
@@ -137,105 +386,133 @@ class GitHelperApp(ctk.CTk):
         self.show_welcome()
 
     def show_welcome(self):
-        """Show welcome ASCII art in output."""
-        welcome = ASCII_LOGO + "\n  Welcome! Select a repository to get started.\n"
+        welcome = ASCII_LOGO + """
+  Welcome to Git Helper!
+
+  NEW TO GIT? Click [Help/Guide] for step-by-step instructions!
+
+  QUICK START:
+  1. Click [Browse] to select your project folder
+  2. Use the Wizards below for guided workflows
+"""
         self.output_text.insert("1.0", welcome)
 
     def create_widgets(self):
-        # Header with ASCII logo and theme toggle
+        # Header with logo, help, and theme toggle
         header_frame = ctk.CTkFrame(self)
         header_frame.pack(fill="x", padx=10, pady=5)
 
         logo_label = ctk.CTkLabel(header_frame, text=ASCII_LOGO, font=("Courier", 8), justify="left")
         logo_label.pack(side="left", padx=5)
 
-        # Theme toggle
-        self.theme_btn = ctk.CTkButton(
-            header_frame, text="Light Mode", width=100,
-            command=self.toggle_theme
-        )
-        self.theme_btn.pack(side="right", padx=10, pady=10)
+        btn_frame = ctk.CTkFrame(header_frame, fg_color="transparent")
+        btn_frame.pack(side="right", padx=10)
+
+        ctk.CTkButton(btn_frame, text="Help/Guide", width=90, command=self.show_help).pack(pady=2)
+        self.theme_btn = ctk.CTkButton(btn_frame, text="Light Mode", width=90, command=self.toggle_theme)
+        self.theme_btn.pack(pady=2)
 
         # Repository section
         repo_frame = ctk.CTkFrame(self)
         repo_frame.pack(fill="x", padx=10, pady=5)
 
         ctk.CTkLabel(repo_frame, text="Repository:").pack(side="left", padx=5)
-
-        self.repo_entry = ctk.CTkEntry(repo_frame, width=350)
+        self.repo_entry = ctk.CTkEntry(repo_frame, width=400)
         self.repo_entry.pack(side="left", padx=5, expand=True, fill="x")
-
         ctk.CTkButton(repo_frame, text="Browse", width=80, command=self.browse_repo).pack(side="left", padx=5)
 
         # Current branch display
         self.branch_label = ctk.CTkLabel(self, text="Current Branch: (none)")
         self.branch_label.pack(anchor="w", padx=15)
 
-        # Action buttons frame
+        # === WIZARDS SECTION (for beginners) ===
+        wizard_frame = ctk.CTkFrame(self)
+        wizard_frame.pack(fill="x", padx=10, pady=5)
+
+        ctk.CTkLabel(wizard_frame, text="GUIDED WIZARDS (for beginners):", font=("", 12, "bold")).pack(anchor="w", padx=5, pady=5)
+
+        wizard_btns = ctk.CTkFrame(wizard_frame, fg_color="transparent")
+        wizard_btns.pack(fill="x", pady=5)
+
+        ctk.CTkButton(wizard_btns, text="Push Wizard", width=140, height=35,
+                     fg_color="#28a745", hover_color="#218838",
+                     command=self.push_wizard).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(wizard_btns, text="Pull Wizard", width=140, height=35,
+                     fg_color="#17a2b8", hover_color="#138496",
+                     command=self.pull_wizard).pack(side="left", padx=5, expand=True)
+
+        # === QUICK ACTIONS ===
         actions_frame = ctk.CTkFrame(self)
         actions_frame.pack(fill="x", padx=10, pady=5)
 
-        # Row 1: Clone, Pull, Push
+        ctk.CTkLabel(actions_frame, text="QUICK ACTIONS:", font=("", 12, "bold")).pack(anchor="w", padx=5, pady=5)
+
+        # Row 1
         row1 = ctk.CTkFrame(actions_frame, fg_color="transparent")
-        row1.pack(fill="x", pady=5)
+        row1.pack(fill="x", pady=3)
 
-        ctk.CTkButton(row1, text="Clone", width=100, command=self.clone_repo).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row1, text="Pull", width=100, command=self.pull).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row1, text="Push", width=100, command=self.push).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row1, text="1. Add All", width=90, command=self.add_all).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row1, text="2. Commit", width=90, command=self.commit).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row1, text="3. Push", width=90, command=self.push).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row1, text="Status", width=90, command=self.status).pack(side="left", padx=5, expand=True)
 
-        # Row 2: Add All, Stage Files, Commit, Status
+        # Row 2
         row2 = ctk.CTkFrame(actions_frame, fg_color="transparent")
-        row2.pack(fill="x", pady=5)
+        row2.pack(fill="x", pady=3)
 
-        ctk.CTkButton(row2, text="Add All", width=90, command=self.add_all).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Clone", width=90, command=self.clone_repo).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Pull", width=90, command=self.pull).pack(side="left", padx=5, expand=True)
         ctk.CTkButton(row2, text="Stage Files", width=90, command=self.stage_files).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row2, text="Commit", width=90, command=self.commit).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row2, text="Status", width=90, command=self.status).pack(side="left", padx=5, expand=True)
-
-        # Row 3: History
-        row3 = ctk.CTkFrame(actions_frame, fg_color="transparent")
-        row3.pack(fill="x", pady=5)
-
-        ctk.CTkButton(row3, text="View History", width=120, command=self.view_history).pack(side="left", padx=5, expand=True)
-        ctk.CTkButton(row3, text="Quick Log", width=120, command=self.quick_log).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="History", width=90, command=self.view_history).pack(side="left", padx=5, expand=True)
 
         # Branch section
         branch_frame = ctk.CTkFrame(self)
         branch_frame.pack(fill="x", padx=10, pady=5)
 
-        ctk.CTkLabel(branch_frame, text="Branches:").pack(side="left", padx=5)
-
-        self.branch_dropdown = ctk.CTkComboBox(branch_frame, width=180, values=[], command=self.switch_branch)
+        ctk.CTkLabel(branch_frame, text="BRANCHES:", font=("", 12, "bold")).pack(side="left", padx=5)
+        self.branch_dropdown = ctk.CTkComboBox(branch_frame, width=160, values=[], command=self.switch_branch)
         self.branch_dropdown.pack(side="left", padx=5)
-
-        ctk.CTkButton(branch_frame, text="Refresh", width=70, command=self.refresh_branches).pack(side="left", padx=5)
-        ctk.CTkButton(branch_frame, text="New", width=70, command=self.new_branch).pack(side="left", padx=5)
-        ctk.CTkButton(branch_frame, text="Merge", width=70, command=self.merge_branch).pack(side="left", padx=5)
+        ctk.CTkButton(branch_frame, text="Refresh", width=70, command=self.refresh_branches).pack(side="left", padx=3)
+        ctk.CTkButton(branch_frame, text="New", width=60, command=self.new_branch).pack(side="left", padx=3)
+        ctk.CTkButton(branch_frame, text="Merge", width=60, command=self.merge_branch).pack(side="left", padx=3)
 
         # GitHub section
         github_frame = ctk.CTkFrame(self)
         github_frame.pack(fill="x", padx=10, pady=5)
 
-        ctk.CTkLabel(github_frame, text="GitHub:").pack(side="left", padx=5)
-
-        ctk.CTkButton(github_frame, text="Create PR", width=80, command=self.create_pr).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="List PRs", width=70, command=self.list_prs).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="New Issue", width=80, command=self.create_issue).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="Issues", width=60, command=self.list_issues).pack(side="left", padx=5)
-        ctk.CTkButton(github_frame, text="Open Web", width=80, command=self.open_in_browser).pack(side="left", padx=5)
+        ctk.CTkLabel(github_frame, text="GITHUB:", font=("", 12, "bold")).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="Create PR", width=80, command=self.create_pr).pack(side="left", padx=3)
+        ctk.CTkButton(github_frame, text="PRs", width=50, command=self.list_prs).pack(side="left", padx=3)
+        ctk.CTkButton(github_frame, text="New Issue", width=80, command=self.create_issue).pack(side="left", padx=3)
+        ctk.CTkButton(github_frame, text="Issues", width=60, command=self.list_issues).pack(side="left", padx=3)
+        ctk.CTkButton(github_frame, text="Open Web", width=80, command=self.open_in_browser).pack(side="left", padx=3)
 
         # Output section
         output_header = ctk.CTkFrame(self, fg_color="transparent")
         output_header.pack(fill="x", padx=10)
 
-        ctk.CTkLabel(output_header, text="Output:").pack(side="left")
+        ctk.CTkLabel(output_header, text="OUTPUT:", font=("", 12, "bold")).pack(side="left")
         ctk.CTkButton(output_header, text="Clear", width=60, command=self.clear_output).pack(side="right")
 
         self.output_text = ctk.CTkTextbox(self, height=200, font=("Courier", 11))
         self.output_text.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 
+    # === WIZARD METHODS ===
+
+    def push_wizard(self):
+        if not self.check_repo_selected():
+            return
+        WizardWindow(self, "Push Changes", self.repo_path, {})
+
+    def pull_wizard(self):
+        if not self.check_repo_selected():
+            return
+        WizardWindow(self, "Pull Changes", self.repo_path, {})
+
+    def show_help(self):
+        HelpWindow(self)
+
     def toggle_theme(self):
-        """Toggle between dark and light mode."""
         if self.is_dark_mode:
             ctk.set_appearance_mode("light")
             self.theme_btn.configure(text="Dark Mode")
@@ -248,23 +525,19 @@ class GitHelperApp(ctk.CTk):
             self.log_output("Switched to Dark Mode")
 
     def log_output(self, message: str):
-        """Add message to output area."""
         self.output_text.insert("end", message + "\n")
         self.output_text.see("end")
 
     def clear_output(self):
-        """Clear the output area."""
         self.output_text.delete("1.0", "end")
 
     def check_repo_selected(self) -> bool:
-        """Check if a repository is selected."""
         if not self.repo_path:
-            messagebox.showwarning("No Repository", "Please select a repository first.")
+            messagebox.showwarning("No Repository", "Please click [Browse] and select a repository folder first.")
             return False
         return True
 
     def browse_repo(self):
-        """Open folder picker to select repository."""
         path = filedialog.askdirectory(title="Select Git Repository")
         if path:
             self.repo_path = path
@@ -272,10 +545,10 @@ class GitHelperApp(ctk.CTk):
             self.repo_entry.insert(0, path)
             self.update_current_branch()
             self.refresh_branches()
-            self.log_output(f"Selected repository: {path}")
+            self.log_output(f"Repository selected: {path}")
+            self.log_output("Ready! Use the Wizards above or Quick Actions below.")
 
     def update_current_branch(self):
-        """Update the current branch display."""
         if self.repo_path:
             success, branch = git_commands.git_current_branch(self.repo_path)
             if success and branch:
@@ -286,7 +559,6 @@ class GitHelperApp(ctk.CTk):
             self.branch_label.configure(text="Current Branch: (none)")
 
     def refresh_branches(self):
-        """Refresh the branch dropdown."""
         if not self.repo_path:
             return
         branches = git_commands.git_local_branches(self.repo_path)
@@ -299,13 +571,12 @@ class GitHelperApp(ctk.CTk):
                 self.branch_dropdown.set(branches[0])
 
     def clone_repo(self):
-        """Clone a repository."""
-        dialog = ctk.CTkInputDialog(text="Enter repository URL:", title="Clone Repository")
+        dialog = ctk.CTkInputDialog(text="Enter repository URL:\n(Copy from GitHub's green 'Code' button)", title="Clone Repository")
         url = dialog.get_input()
         if not url:
             return
 
-        dest = filedialog.askdirectory(title="Select Destination Folder")
+        dest = filedialog.askdirectory(title="Select Where to Save the Repository")
         if not dest:
             return
 
@@ -322,10 +593,9 @@ class GitHelperApp(ctk.CTk):
             self.repo_entry.insert(0, full_path)
             self.update_current_branch()
             self.refresh_branches()
-            self.log_output("Clone completed!")
+            self.log_output("Clone completed! Repository is now selected.")
 
     def status(self):
-        """Show git status."""
         if not self.check_repo_selected():
             return
         self.log_output("$ git status")
@@ -333,37 +603,33 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
 
     def add_all(self):
-        """Stage all changes."""
         if not self.check_repo_selected():
             return
-        self.log_output("$ git add .")
+        self.log_output("$ git add . (staging all files)")
         success, output = git_commands.git_add(self.repo_path)
         if success:
-            self.log_output("All changes staged.")
+            self.log_output("All changes staged! Next step: Click [2. Commit]")
         else:
             self.log_output(output or "Failed to stage changes.")
 
     def stage_files(self):
-        """Open file staging window."""
         if not self.check_repo_selected():
             return
         FileStagingWindow(self, self.repo_path, self.on_files_staged)
 
     def on_files_staged(self, files):
-        """Callback when files are staged from the staging window."""
         self.log_output(f"$ git add {' '.join(files)}")
         success, output = git_commands.git_add_files(self.repo_path, files)
         if success:
-            self.log_output(f"Staged {len(files)} file(s).")
+            self.log_output(f"Staged {len(files)} file(s). Next step: Click [2. Commit]")
         else:
             self.log_output(output or "Failed to stage files.")
 
     def commit(self):
-        """Commit staged changes."""
         if not self.check_repo_selected():
             return
 
-        dialog = ctk.CTkInputDialog(text="Enter commit message:", title="Commit")
+        dialog = ctk.CTkInputDialog(text="Enter commit message:\n(Describe what you changed)", title="Commit")
         message = dialog.get_input()
         if not message:
             return
@@ -371,45 +637,36 @@ class GitHelperApp(ctk.CTk):
         self.log_output(f'$ git commit -m "{message}"')
         success, output = git_commands.git_commit(self.repo_path, message)
         self.log_output(output)
+        if success:
+            self.log_output("Commit created! Next step: Click [3. Push]")
         self.update_current_branch()
 
     def push(self):
-        """Push to remote."""
         if not self.check_repo_selected():
             return
         self.log_output("$ git push")
         success, output = git_commands.git_push(self.repo_path)
         self.log_output(output)
+        if success:
+            self.log_output("=== SUCCESS! Your changes are now on GitHub! ===")
 
     def pull(self):
-        """Pull from remote."""
         if not self.check_repo_selected():
             return
         self.log_output("$ git pull")
         success, output = git_commands.git_pull(self.repo_path)
         self.log_output(output)
+        if success:
+            self.log_output("Pull complete! You have the latest code.")
         self.update_current_branch()
         self.refresh_branches()
 
     def view_history(self):
-        """Open commit history window."""
         if not self.check_repo_selected():
             return
         CommitHistoryWindow(self, self.repo_path)
 
-    def quick_log(self):
-        """Show quick log in output."""
-        if not self.check_repo_selected():
-            return
-        self.log_output("$ git log --oneline -10")
-        success, output = git_commands.git_log(self.repo_path, 10)
-        if success:
-            self.log_output(output)
-        else:
-            self.log_output("No commits found.")
-
     def switch_branch(self, branch: str):
-        """Switch to selected branch."""
         if not self.repo_path or not branch:
             return
         self.log_output(f"$ git checkout {branch}")
@@ -418,11 +675,10 @@ class GitHelperApp(ctk.CTk):
         self.update_current_branch()
 
     def new_branch(self):
-        """Create a new branch."""
         if not self.check_repo_selected():
             return
 
-        dialog = ctk.CTkInputDialog(text="Enter new branch name:", title="New Branch")
+        dialog = ctk.CTkInputDialog(text="Enter new branch name:\n(e.g., 'my-feature' or 'bugfix')", title="New Branch")
         name = dialog.get_input()
         if not name:
             return
@@ -431,11 +687,11 @@ class GitHelperApp(ctk.CTk):
         success, output = git_commands.git_create_branch(self.repo_path, name)
         self.log_output(output)
         if success:
+            self.log_output(f"Created and switched to branch: {name}")
             self.update_current_branch()
             self.refresh_branches()
 
     def merge_branch(self):
-        """Merge a branch into current."""
         if not self.check_repo_selected():
             return
 
@@ -450,7 +706,7 @@ class GitHelperApp(ctk.CTk):
             return
 
         dialog = ctk.CTkInputDialog(
-            text=f"Enter branch to merge into {current}:\n({', '.join(branches)})",
+            text=f"You're on branch: {current}\n\nEnter branch to merge INTO {current}:\n({', '.join(branches)})",
             title="Merge Branch"
         )
         branch = dialog.get_input()
@@ -465,7 +721,6 @@ class GitHelperApp(ctk.CTk):
     # GitHub operations
 
     def check_gh_auth(self) -> bool:
-        """Check if GitHub CLI is authenticated."""
         success, output = git_commands.gh_auth_status()
         if not success:
             self.log_output("GitHub CLI not authenticated.")
@@ -474,7 +729,6 @@ class GitHelperApp(ctk.CTk):
         return True
 
     def create_pr(self):
-        """Create a pull request."""
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -493,7 +747,6 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
 
     def list_prs(self):
-        """List open pull requests."""
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -507,7 +760,6 @@ class GitHelperApp(ctk.CTk):
             self.log_output("No open pull requests.")
 
     def create_issue(self):
-        """Create an issue."""
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -526,7 +778,6 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
 
     def list_issues(self):
-        """List open issues."""
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -540,7 +791,6 @@ class GitHelperApp(ctk.CTk):
             self.log_output("No open issues.")
 
     def open_in_browser(self):
-        """Open repository in browser."""
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
