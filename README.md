@@ -1,8 +1,12 @@
 # House_Gard
 SE_26 productivity tool
 
-Naoh Kerr
-Reed Shields
-Nicholas Walker
 Kotaro Wakui
+
+Naoh Kerr
+
+Reed Shields
+
+Nicholas Walker
+
 Dillon  Martinez
