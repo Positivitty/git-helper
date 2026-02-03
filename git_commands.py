@@ -1,0 +1,82 @@
+"""Git command wrapper functions using subprocess."""
+
+import subprocess
+from typing import List, Tuple, Optional
+
+
+def run_git_command(args: List[str], cwd: Optional[str] = None) -> Tuple[bool, str]:
+    """Run a git command and return (success, output)."""
+    try:
+        result = subprocess.run(
+            ["git"] + args,
+            cwd=cwd,
+            capture_output=True,
+            text=True
+        )
+        output = result.stdout + result.stderr
+        return result.returncode == 0, output.strip()
+    except Exception as e:
+        return False, str(e)
+
+
+def git_clone(url: str, path: str) -> Tuple[bool, str]:
+    """Clone a repository from URL to path."""
+    return run_git_command(["clone", url, path])
+
+
+def git_status(repo_path: str) -> Tuple[bool, str]:
+    """Get the status of the repository."""
+    return run_git_command(["status"], cwd=repo_path)
+
+
+def git_add(repo_path: str, files: str = ".") -> Tuple[bool, str]:
+    """Stage files for commit."""
+    return run_git_command(["add", files], cwd=repo_path)
+
+
+def git_commit(repo_path: str, message: str) -> Tuple[bool, str]:
+    """Commit staged changes with a message."""
+    return run_git_command(["commit", "-m", message], cwd=repo_path)
+
+
+def git_push(repo_path: str) -> Tuple[bool, str]:
+    """Push commits to remote."""
+    return run_git_command(["push"], cwd=repo_path)
+
+
+def git_pull(repo_path: str) -> Tuple[bool, str]:
+    """Pull from remote."""
+    return run_git_command(["pull"], cwd=repo_path)
+
+
+def git_branches(repo_path: str) -> Tuple[bool, str]:
+    """List all branches."""
+    return run_git_command(["branch", "-a"], cwd=repo_path)
+
+
+def git_current_branch(repo_path: str) -> Tuple[bool, str]:
+    """Get the current branch name."""
+    return run_git_command(["branch", "--show-current"], cwd=repo_path)
+
+
+def git_checkout(repo_path: str, branch: str) -> Tuple[bool, str]:
+    """Switch to a branch."""
+    return run_git_command(["checkout", branch], cwd=repo_path)
+
+
+def git_create_branch(repo_path: str, name: str) -> Tuple[bool, str]:
+    """Create and switch to a new branch."""
+    return run_git_command(["checkout", "-b", name], cwd=repo_path)
+
+
+def git_merge(repo_path: str, branch: str) -> Tuple[bool, str]:
+    """Merge a branch into the current branch."""
+    return run_git_command(["merge", branch], cwd=repo_path)
+
+
+def git_local_branches(repo_path: str) -> List[str]:
+    """Get list of local branch names."""
+    success, output = run_git_command(["branch", "--format=%(refname:short)"], cwd=repo_path)
+    if success and output:
+        return [b.strip() for b in output.split("\n") if b.strip()]
+    return []
