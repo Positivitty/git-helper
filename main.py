@@ -12,8 +12,8 @@ class GitHelperApp(ctk.CTk):
         super().__init__()
 
         self.title("Git Helper")
-        self.geometry("600x550")
-        self.minsize(500, 450)
+        self.geometry("600x650")
+        self.minsize(500, 550)
 
         ctk.set_appearance_mode("system")
         ctk.set_default_color_theme("blue")
@@ -70,6 +70,18 @@ class GitHelperApp(ctk.CTk):
         ctk.CTkButton(branch_frame, text="Refresh", width=70, command=self.refresh_branches).pack(side="left", padx=5)
         ctk.CTkButton(branch_frame, text="New", width=70, command=self.new_branch).pack(side="left", padx=5)
         ctk.CTkButton(branch_frame, text="Merge", width=70, command=self.merge_branch).pack(side="left", padx=5)
+
+        # GitHub section
+        github_frame = ctk.CTkFrame(self)
+        github_frame.pack(fill="x", padx=10, pady=10)
+
+        ctk.CTkLabel(github_frame, text="GitHub:").pack(side="left", padx=5)
+
+        ctk.CTkButton(github_frame, text="Create PR", width=80, command=self.create_pr).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="List PRs", width=80, command=self.list_prs).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="Create Issue", width=90, command=self.create_issue).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="List Issues", width=80, command=self.list_issues).pack(side="left", padx=5)
+        ctk.CTkButton(github_frame, text="Open in Browser", width=110, command=self.open_in_browser).pack(side="left", padx=5)
 
         # Output section
         output_label = ctk.CTkLabel(self, text="Output:")
@@ -260,6 +272,95 @@ class GitHelperApp(ctk.CTk):
         success, output = git_commands.git_merge(self.repo_path, branch)
         self.log_output(output)
         self.update_current_branch()
+
+    # GitHub operations
+
+    def check_gh_auth(self) -> bool:
+        """Check if GitHub CLI is authenticated."""
+        success, output = git_commands.gh_auth_status()
+        if not success:
+            self.log_output("GitHub CLI not authenticated.")
+            self.log_output("Run 'gh auth login' in terminal to authenticate.")
+            return False
+        return True
+
+    def create_pr(self):
+        """Create a pull request."""
+        if not self.check_repo_selected():
+            return
+        if not self.check_gh_auth():
+            return
+
+        dialog = ctk.CTkInputDialog(text="Enter PR title:", title="Create Pull Request")
+        title = dialog.get_input()
+        if not title:
+            return
+
+        dialog = ctk.CTkInputDialog(text="Enter PR description (optional):", title="Create Pull Request")
+        body = dialog.get_input() or ""
+
+        self.log_output(f"Creating PR: {title}")
+        success, output = git_commands.gh_create_pr(self.repo_path, title, body)
+        self.log_output(output)
+
+    def list_prs(self):
+        """List open pull requests."""
+        if not self.check_repo_selected():
+            return
+        if not self.check_gh_auth():
+            return
+
+        self.log_output("$ gh pr list")
+        success, output = git_commands.gh_list_prs(self.repo_path)
+        if output:
+            self.log_output(output)
+        else:
+            self.log_output("No open pull requests.")
+
+    def create_issue(self):
+        """Create an issue."""
+        if not self.check_repo_selected():
+            return
+        if not self.check_gh_auth():
+            return
+
+        dialog = ctk.CTkInputDialog(text="Enter issue title:", title="Create Issue")
+        title = dialog.get_input()
+        if not title:
+            return
+
+        dialog = ctk.CTkInputDialog(text="Enter issue description (optional):", title="Create Issue")
+        body = dialog.get_input() or ""
+
+        self.log_output(f"Creating issue: {title}")
+        success, output = git_commands.gh_create_issue(self.repo_path, title, body)
+        self.log_output(output)
+
+    def list_issues(self):
+        """List open issues."""
+        if not self.check_repo_selected():
+            return
+        if not self.check_gh_auth():
+            return
+
+        self.log_output("$ gh issue list")
+        success, output = git_commands.gh_list_issues(self.repo_path)
+        if output:
+            self.log_output(output)
+        else:
+            self.log_output("No open issues.")
+
+    def open_in_browser(self):
+        """Open repository in browser."""
+        if not self.check_repo_selected():
+            return
+        if not self.check_gh_auth():
+            return
+
+        self.log_output("Opening repository in browser...")
+        success, output = git_commands.gh_open_repo(self.repo_path)
+        if not success:
+            self.log_output(output)
 
 
 if __name__ == "__main__":

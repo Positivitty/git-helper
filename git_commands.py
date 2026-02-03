@@ -80,3 +80,71 @@ def git_local_branches(repo_path: str) -> List[str]:
     if success and output:
         return [b.strip() for b in output.split("\n") if b.strip()]
     return []
+
+
+# GitHub CLI (gh) wrapper functions
+
+def run_gh_command(args: List[str], cwd: Optional[str] = None) -> Tuple[bool, str]:
+    """Run a gh command and return (success, output)."""
+    try:
+        result = subprocess.run(
+            ["gh"] + args,
+            cwd=cwd,
+            capture_output=True,
+            text=True
+        )
+        output = result.stdout + result.stderr
+        return result.returncode == 0, output.strip()
+    except FileNotFoundError:
+        return False, "GitHub CLI (gh) not installed. Run: brew install gh"
+    except Exception as e:
+        return False, str(e)
+
+
+def gh_auth_status() -> Tuple[bool, str]:
+    """Check if gh is authenticated."""
+    return run_gh_command(["auth", "status"])
+
+
+def gh_create_pr(repo_path: str, title: str, body: str = "") -> Tuple[bool, str]:
+    """Create a pull request for current branch."""
+    args = ["pr", "create", "--title", title]
+    if body:
+        args.extend(["--body", body])
+    return run_gh_command(args, cwd=repo_path)
+
+
+def gh_list_prs(repo_path: str) -> Tuple[bool, str]:
+    """List open pull requests."""
+    return run_gh_command(["pr", "list"], cwd=repo_path)
+
+
+def gh_view_pr(repo_path: str, pr_number: str = "") -> Tuple[bool, str]:
+    """View pull request details."""
+    args = ["pr", "view"]
+    if pr_number:
+        args.append(pr_number)
+    return run_gh_command(args, cwd=repo_path)
+
+
+def gh_create_issue(repo_path: str, title: str, body: str = "") -> Tuple[bool, str]:
+    """Create a new issue."""
+    args = ["issue", "create", "--title", title]
+    if body:
+        args.extend(["--body", body])
+    return run_gh_command(args, cwd=repo_path)
+
+
+def gh_list_issues(repo_path: str) -> Tuple[bool, str]:
+    """List open issues."""
+    return run_gh_command(["issue", "list"], cwd=repo_path)
+
+
+def gh_repo_view(repo_path: str) -> Tuple[bool, str]:
+    """View repository info."""
+    return run_gh_command(["repo", "view"], cwd=repo_path)
+
+
+def gh_open_repo(repo_path: str) -> Tuple[bool, str]:
+    """Open repository in browser."""
+    return run_gh_command(["repo", "view", "--web"], cwd=repo_path)
