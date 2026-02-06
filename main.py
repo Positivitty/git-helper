@@ -381,6 +381,7 @@ class GitHelperApp(ctk.CTk):
 
         self.repo_path = ""
         self.is_dark_mode = True
+        self.info_mode = False
 
         self.create_widgets()
         self.show_welcome()
@@ -411,6 +412,14 @@ class GitHelperApp(ctk.CTk):
         ctk.CTkButton(btn_frame, text="Help/Guide", width=90, command=self.show_help).pack(pady=2)
         self.theme_btn = ctk.CTkButton(btn_frame, text="Light Mode", width=90, command=self.toggle_theme)
         self.theme_btn.pack(pady=2)
+        self.info_btn = ctk.CTkButton(
+            btn_frame, text="ⓘ", width=30, height=30,
+            font=("", 16, "bold"),
+            fg_color="#555555", hover_color="#777777",
+            corner_radius=15,
+            command=self.toggle_info_mode
+        )
+        self.info_btn.pack(pady=2)
 
         # Repository section
         repo_frame = ctk.CTkFrame(self)
@@ -500,11 +509,15 @@ class GitHelperApp(ctk.CTk):
     # === WIZARD METHODS ===
 
     def push_wizard(self):
+        if self._show_info("Push Wizard", "A step-by-step guided workflow that walks you through checking status, staging files, committing, and pushing your changes to GitHub."):
+            return
         if not self.check_repo_selected():
             return
         WizardWindow(self, "Push Changes", self.repo_path, {})
 
     def pull_wizard(self):
+        if self._show_info("Pull Wizard", "A step-by-step guided workflow that walks you through checking status and pulling the latest code from GitHub."):
+            return
         if not self.check_repo_selected():
             return
         WizardWindow(self, "Pull Changes", self.repo_path, {})
@@ -523,6 +536,23 @@ class GitHelperApp(ctk.CTk):
             self.theme_btn.configure(text="Light Mode")
             self.is_dark_mode = True
             self.log_output("Switched to Dark Mode")
+
+    def toggle_info_mode(self):
+        """Toggle info mode on/off. In info mode, clicking buttons shows help popups."""
+        self.info_mode = not self.info_mode
+        if self.info_mode:
+            self.info_btn.configure(fg_color="#0077cc", hover_color="#0099ee")
+            self.log_output("ⓘ Info mode ON — click any button to see what it does.")
+        else:
+            self.info_btn.configure(fg_color="#555555", hover_color="#777777")
+            self.log_output("ⓘ Info mode OFF — buttons work normally again.")
+
+    def _show_info(self, title: str, description: str):
+        """Show an info popup if info mode is active. Returns True if shown."""
+        if self.info_mode:
+            messagebox.showinfo(title, description)
+            return True
+        return False
 
     def log_output(self, message: str):
         self.output_text.insert("end", message + "\n")
@@ -571,6 +601,8 @@ class GitHelperApp(ctk.CTk):
                 self.branch_dropdown.set(branches[0])
 
     def clone_repo(self):
+        if self._show_info("Clone", "Downloads a copy of a remote GitHub repository to your computer. You'll need the repository URL (from GitHub's green 'Code' button) and a folder to save it in."):
+            return
         dialog = ctk.CTkInputDialog(text="Enter repository URL:\n(Copy from GitHub's green 'Code' button)", title="Clone Repository")
         url = dialog.get_input()
         if not url:
@@ -596,6 +628,8 @@ class GitHelperApp(ctk.CTk):
             self.log_output("Clone completed! Repository is now selected.")
 
     def status(self):
+        if self._show_info("Status", "Shows the current state of your repository: which files have been modified, which are staged for commit, and which are untracked (new files Git doesn't know about yet)."):
+            return
         if not self.check_repo_selected():
             return
         self.log_output("$ git status")
@@ -603,6 +637,8 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
 
     def add_all(self):
+        if self._show_info("Add All", "Stages ALL changed files for the next commit. This tells Git you want to include every modification, new file, and deletion in your upcoming commit."):
+            return
         if not self.check_repo_selected():
             return
         self.log_output("$ git add . (staging all files)")
@@ -613,6 +649,8 @@ class GitHelperApp(ctk.CTk):
             self.log_output(output or "Failed to stage changes.")
 
     def stage_files(self):
+        if self._show_info("Stage Files", "Opens a window where you can pick specific files to stage for commit. Useful when you only want to commit certain changes instead of everything."):
+            return
         if not self.check_repo_selected():
             return
         FileStagingWindow(self, self.repo_path, self.on_files_staged)
@@ -626,6 +664,8 @@ class GitHelperApp(ctk.CTk):
             self.log_output(output or "Failed to stage files.")
 
     def commit(self):
+        if self._show_info("Commit", "Saves your staged changes as a snapshot (commit) in your local repository. You'll be asked to enter a message describing what you changed. Commits are local until you Push."):
+            return
         if not self.check_repo_selected():
             return
 
@@ -642,6 +682,8 @@ class GitHelperApp(ctk.CTk):
         self.update_current_branch()
 
     def push(self):
+        if self._show_info("Push", "Uploads your local commits to the remote repository on GitHub. Other team members will then be able to see and pull your changes."):
+            return
         if not self.check_repo_selected():
             return
         self.log_output("$ git push")
@@ -651,6 +693,8 @@ class GitHelperApp(ctk.CTk):
             self.log_output("=== SUCCESS! Your changes are now on GitHub! ===")
 
     def pull(self):
+        if self._show_info("Pull", "Downloads the latest changes from GitHub and merges them into your local code. Use this to stay up to date with your team's work."):
+            return
         if not self.check_repo_selected():
             return
         self.log_output("$ git pull")
@@ -662,11 +706,15 @@ class GitHelperApp(ctk.CTk):
         self.refresh_branches()
 
     def view_history(self):
+        if self._show_info("History", "Opens a window showing the recent commit history — who made each change, when, and what their commit message was."):
+            return
         if not self.check_repo_selected():
             return
         CommitHistoryWindow(self, self.repo_path)
 
     def switch_branch(self, branch: str):
+        if self._show_info("Switch Branch", "Switches your working directory to a different branch. Any uncommitted changes may need to be committed or stashed first."):
+            return
         if not self.repo_path or not branch:
             return
         self.log_output(f"$ git checkout {branch}")
@@ -675,6 +723,8 @@ class GitHelperApp(ctk.CTk):
         self.update_current_branch()
 
     def new_branch(self):
+        if self._show_info("New Branch", "Creates a new branch and switches to it. Branches let you work on features or fixes separately without affecting the main code."):
+            return
         if not self.check_repo_selected():
             return
 
@@ -692,6 +742,8 @@ class GitHelperApp(ctk.CTk):
             self.refresh_branches()
 
     def merge_branch(self):
+        if self._show_info("Merge Branch", "Combines changes from another branch into your current branch. First switch to the branch you want to merge INTO, then click Merge and enter the branch to merge FROM."):
+            return
         if not self.check_repo_selected():
             return
 
@@ -729,6 +781,8 @@ class GitHelperApp(ctk.CTk):
         return True
 
     def create_pr(self):
+        if self._show_info("Create PR", "Creates a Pull Request on GitHub, proposing to merge your branch's changes into another branch (usually 'main'). Team members can review and discuss before merging."):
+            return
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -747,6 +801,8 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
 
     def list_prs(self):
+        if self._show_info("PRs (Pull Requests)", "Lists all currently open Pull Requests for this repository on GitHub. Shows title, author, and branch info."):
+            return
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -760,6 +816,8 @@ class GitHelperApp(ctk.CTk):
             self.log_output("No open pull requests.")
 
     def create_issue(self):
+        if self._show_info("New Issue", "Creates a new Issue on your GitHub repository. Issues are used to track bugs, feature requests, or tasks for the project."):
+            return
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -778,6 +836,8 @@ class GitHelperApp(ctk.CTk):
         self.log_output(output)
 
     def list_issues(self):
+        if self._show_info("Issues", "Lists all currently open Issues for this repository on GitHub. Shows title, labels, and who created each issue."):
+            return
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
@@ -791,6 +851,8 @@ class GitHelperApp(ctk.CTk):
             self.log_output("No open issues.")
 
     def open_in_browser(self):
+        if self._show_info("Open Web", "Opens the GitHub repository page in your web browser so you can view it online."):
+            return
         if not self.check_repo_selected():
             return
         if not self.check_gh_auth():
