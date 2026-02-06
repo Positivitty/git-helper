@@ -548,9 +548,38 @@ class GitHelperApp(ctk.CTk):
             self.log_output("ⓘ Info mode OFF — buttons work normally again.")
 
     def _show_info(self, title: str, description: str):
-        """Show an info popup if info mode is active. Returns True if shown."""
+        """Show a themed info popup if info mode is active. Returns True if shown."""
         if self.info_mode:
-            messagebox.showinfo(title, description)
+            popup = ctk.CTkToplevel(self)
+            popup.title(title)
+            popup.geometry("420x220")
+            popup.resizable(False, False)
+            popup.grab_set()
+
+            # Center the popup on the main window
+            popup.update_idletasks()
+            x = self.winfo_x() + (self.winfo_width() // 2) - 210
+            y = self.winfo_y() + (self.winfo_height() // 2) - 110
+            popup.geometry(f"+{x}+{y}")
+
+            # Title label
+            ctk.CTkLabel(
+                popup, text=f"ⓘ  {title}",
+                font=("", 16, "bold")
+            ).pack(pady=(18, 5), padx=20)
+
+            # Description label
+            ctk.CTkLabel(
+                popup, text=description,
+                font=("", 13), wraplength=370, justify="left"
+            ).pack(pady=(5, 15), padx=20, fill="both", expand=True)
+
+            # OK button
+            ctk.CTkButton(
+                popup, text="OK", width=100,
+                command=popup.destroy
+            ).pack(pady=(0, 15))
+
             return True
         return False
 
