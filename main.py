@@ -118,6 +118,45 @@ class CommitHistoryWindow(ctk.CTkToplevel):
         # Close button
         ctk.CTkButton(self, text="Close", command=self.destroy).pack(pady=10)
 
+class DiffViewerWindow(ctk.CTkToplevel):
+    """Window for viewing git diff before committing."""
+
+    def __init__(self, parent, repo_path: str):
+        super().__init__(parent)
+        self.title("Diff Viewer")
+        self.geometry("800x550")
+        self.repo_path = repo_path
+        self.create_widgets()
+
+    def create_widgets(self):
+        header = ctk.CTkLabel(self, text="Diff Viewer", font=("", 14, "bold"))
+        header.pack(pady=(10, 5), anchor="w", padx=10)
+
+        tabview = ctk.CTkTabview(self)
+        tabview.pack(fill="both", expand=True, padx=10, pady=10)
+
+        tab_unstaged = tabview.add("Unstaged")
+        tab_staged = tabview.add("Staged")
+
+        unstaged_text = ctk.CTkTextbox(tab_unstaged, font=("Courier", 11), wrap="none")
+        unstaged_text.pack(fill="both", expand=True, padx=5, pady=5)
+
+        staged_text = ctk.CTkTextbox(tab_staged, font=("Courier", 11), wrap="none")
+        staged_text.pack(fill="both", expand=True, padx=5, pady=5)
+
+        # Load diffs
+        s1, out1 = git_commands.git_diff(self.repo_path, staged=False)
+        if not out1:
+            out1 = "No changes to show."
+        unstaged_text.insert("1.0", out1 if s1 else f"Error:\n{out1}")
+
+        s2, out2 = git_commands.git_diff(self.repo_path, staged=True)
+        if not out2:
+            out2 = "No staged changes to show."
+        staged_text.insert("1.0", out2 if s2 else f"Error:\n{out2}")
+
+        ctk.CTkButton(self, text="Close", command=self.destroy).pack(pady=(0, 10))
+
 
 class GitHelperApp(ctk.CTk):
     def __init__(self):
@@ -198,6 +237,7 @@ class GitHelperApp(ctk.CTk):
 
         ctk.CTkButton(row3, text="View History", width=120, command=self.view_history).pack(side="left", padx=5, expand=True)
         ctk.CTkButton(row3, text="Quick Log", width=120, command=self.quick_log).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row3, text="Diff Viewer", width=120, command=self.view_diff).pack(side="left", padx=5, expand=True)
 
         # Branch section
         branch_frame = ctk.CTkFrame(self)
@@ -264,15 +304,19 @@ class GitHelperApp(ctk.CTk):
         return True
 
     def browse_repo(self):
-        """Open folder picker to select repository."""
         path = filedialog.askdirectory(title="Select Git Repository")
         if path:
+            if not git_commands.git_is_repo(path):
+                messagebox.showerror("Not a Git Repo", "That folder is not a Git repository (no .git found).")
+                return
+
             self.repo_path = path
             self.repo_entry.delete(0, "end")
             self.repo_entry.insert(0, path)
             self.update_current_branch()
             self.refresh_branches()
             self.log_output(f"Selected repository: {path}")
+
 
     def update_current_branch(self):
         """Update the current branch display."""
@@ -396,6 +440,12 @@ class GitHelperApp(ctk.CTk):
         if not self.check_repo_selected():
             return
         CommitHistoryWindow(self, self.repo_path)
+
+    def view_diff(self):
+        """Open diff viewer window."""
+        if not self.check_repo_selected():
+            return
+        DiffViewerWindow(self, self.repo_path)
 
     def quick_log(self):
         """Show quick log in output."""

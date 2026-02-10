@@ -190,3 +190,16 @@ def git_log_detailed(repo_path: str, count: int = 5) -> Tuple[bool, str]:
         ["log", f"-{count}", "--pretty=format:%h | %an | %ar | %s"],
         cwd=repo_path
     )
+
+def git_diff(repo_path: str, staged: bool = False) -> Tuple[bool, str]:
+    args = ["diff"]
+    if staged:
+        args.append("--staged")
+    return run_git_command(args, cwd=repo_path)
+
+def git_is_repo(repo_path: str) -> bool:
+    success, output = run_git_command(["rev-parse", "--is-inside-work-tree"], cwd=repo_path)
+    return success and output.strip() == "true"
+
+
+
