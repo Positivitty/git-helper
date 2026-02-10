@@ -176,6 +176,11 @@ def git_add_files(repo_path: str, files: List[str]) -> Tuple[bool, str]:
     return run_git_command(["add"] + files, cwd=repo_path)
 
 
+def git_reset_soft(repo_path: str) -> Tuple[bool, str]:
+    """Undo last commit, keeping changes staged."""
+    return run_git_command(["reset", "--soft", "HEAD~1"], cwd=repo_path)
+
+
 def git_log(repo_path: str, count: int = 10) -> Tuple[bool, str]:
     """Get recent commit history."""
     return run_git_command(
