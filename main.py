@@ -532,10 +532,34 @@ class GitHelperApp(ctk.CTk):
         self.output_text.delete("1.0", "end")
 
     def check_repo_selected(self) -> bool:
+    
         if not self.repo_path:
-            messagebox.showwarning("No Repository", "Please click [Browse] and select a repository folder first.")
+            messagebox.showwarning(
+                "No Repository",
+                "Please click [Browse] and select a repository folder first."
+            )
             return False
-        return True
+
+    
+        is_repo, error_msg = git_commands.git_is_repo(self.repo_path)
+
+        if not is_repo:
+            messagebox.showerror(
+                "Invalid Repository",
+                error_msg or "The selected folder is not a Git repository."
+            )
+            return False
+
+        
+        messagebox.showinfo(
+            "Repository OK",
+            "You entered a valid Git repository."
+        )
+
+        return True  
+
+    
+
 
     def browse_repo(self):
         path = filedialog.askdirectory(title="Select Git Repository")
