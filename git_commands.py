@@ -152,6 +152,25 @@ def gh_open_repo(repo_path: str) -> Tuple[bool, str]:
 
 # Additional git commands for new features
 
+def git_is_repo(repo_path: str) -> Tuple[bool, str]:
+    """
+    Check whether the given path is a valid Git repository.
+    Returns (True, '') if valid, otherwise (False, error_message).
+    """
+    if not repo_path:
+        return False, "No path provided."
+
+    # Ask git directly if we're inside a working tree
+    success, output = run_git_command(
+        ["rev-parse", "--is-inside-work-tree"],
+        cwd=repo_path
+    )
+
+    if success:
+        return True, ""
+
+    return False, output or "Not a Git repository."
+
 def git_changed_files(repo_path: str) -> List[str]:
     """Get list of changed/untracked files."""
     files = []
@@ -195,3 +214,4 @@ def git_log_detailed(repo_path: str, count: int = 5) -> Tuple[bool, str]:
         ["log", f"-{count}", "--pretty=format:%h | %an | %ar | %s"],
         cwd=repo_path
     )
+
