@@ -464,6 +464,7 @@ class GitHelperApp(ctk.CTk):
         ctk.CTkButton(row2, text="Pull", width=90, command=self.pull).pack(side="left", padx=5, expand=True)
         ctk.CTkButton(row2, text="Stage Files", width=90, command=self.stage_files).pack(side="left", padx=5, expand=True)
         ctk.CTkButton(row2, text="History", width=90, command=self.view_history).pack(side="left", padx=5, expand=True)
+        ctk.CTkButton(row2, text="Undo Commit", width=90, command=self.undo_commit).pack(side="left", padx=5, expand=True)
 
         # Branch section
         branch_frame = ctk.CTkFrame(self)
@@ -665,6 +666,26 @@ class GitHelperApp(ctk.CTk):
         if not self.check_repo_selected():
             return
         CommitHistoryWindow(self, self.repo_path)
+
+    def undo_commit(self):
+        if not self.check_repo_selected():
+            return
+        confirm = messagebox.askyesno(
+            "Undo Last Commit",
+            "This will undo your last commit.\n\n"
+            "Your changes will be kept in the staging area "
+            "(as if you hadn't committed yet).\n\n"
+            "Continue?"
+        )
+        if not confirm:
+            self.log_output("Undo cancelled.")
+            return
+        self.log_output("$ git reset --soft HEAD~1")
+        success, output = git_commands.git_reset_soft(self.repo_path)
+        self.log_output(output)
+        if success:
+            self.log_output("Last commit undone! Your changes are back in the staging area.")
+        self.update_current_branch()
 
     def switch_branch(self, branch: str):
         if not self.repo_path or not branch:
